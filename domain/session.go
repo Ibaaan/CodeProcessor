@@ -2,6 +2,10 @@ package domain
 
 import "time"
 
+const (
+	UserKey int = iota
+)
+
 type Session struct {
 	sid          string
 	timeAccessed time.Time
@@ -15,9 +19,8 @@ func NewSession(sid string) *Session {
 		data:         make(map[any]any, 0)}
 }
 
-func (s *Session) Set(key, value any) error {
+func (s *Session) Set(key, value any) {
 	s.data[key] = value
-	return nil
 }
 
 func (s *Session) Get(key any) any {

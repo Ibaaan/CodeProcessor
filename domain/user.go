@@ -1,7 +1,5 @@
 package domain
 
-type UserKey any
-
 type User struct {
 	Id         uint64
 	Name       string

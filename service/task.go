@@ -16,16 +16,16 @@ type TaskRepository interface {
 		status domain.TaskStatus, r domain.Result) (bool, error)
 }
 
-type Task struct {
+type TaskService struct {
 	r      TaskRepository
 	appCtx context.Context
 }
 
-func NewTaskService(r TaskRepository, ctx context.Context) *Task {
-	return &Task{r: r, appCtx: ctx}
+func NewTaskService(r TaskRepository, ctx context.Context) *TaskService {
+	return &TaskService{r: r, appCtx: ctx}
 }
 
-func (s *Task) CreateTask(ctx context.Context, cr domain.CodeRequest) (uuid.UUID, error) {
+func (s *TaskService) CreateTask(ctx context.Context, cr domain.CodeRequest) (uuid.UUID, error) {
 	id, err := s.r.CreateTask(ctx, cr)
 	if err != nil {
 		slog.Error("failed to create task", "err", err)
@@ -36,7 +36,7 @@ func (s *Task) CreateTask(ctx context.Context, cr domain.CodeRequest) (uuid.UUID
 	return id, nil
 }
 
-func (s *Task) FindTask(ctx context.Context, id uuid.UUID) (domain.Task, error) {
+func (s *TaskService) FindTask(ctx context.Context, id uuid.UUID) (domain.Task, error) {
 	task, err := s.r.FindTask(ctx, id)
 	if err != nil {
 		slog.Error("couldn't find", "id", id, "err", err)
@@ -46,7 +46,7 @@ func (s *Task) FindTask(ctx context.Context, id uuid.UUID) (domain.Task, error) 
 	return task, nil
 }
 
-func (s *Task) simulatingWork(id uuid.UUID, cr domain.CodeRequest) {
+func (s *TaskService) simulatingWork(id uuid.UUID, cr domain.CodeRequest) {
 	slog.Info("start simulating doing", "code", cr)
 	timer := time.NewTimer(5 * time.Second)
 	defer timer.Stop()

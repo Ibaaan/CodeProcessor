@@ -33,16 +33,16 @@ func main() {
 func run(ctx context.Context) error {
 	mux := http.NewServeMux()
 	taskRepo := ram.NewTaskRepository()
-	// userRepo := ram.NewUserRepository()
+	userRepo := ram.NewUserRepository()
 	sessions := session.NewManager(
 		ram.NewMemoryProvider(),
 		config.MaxLifetime,
 		config.GCInterval,
 	)
 
-	// userService := service.NewUserService()
+	userService := service.NewUserService(userRepo, ctx)
 	taskService := service.NewTaskService(taskRepo, ctx)
-	handlers := server.NewHandlers(taskService, sessions)
+	handlers := server.NewHandlers(taskService, userService, sessions)
 
 	mux.HandleFunc("GET /swagger/", httpSwagger.WrapHandler)
 	handlers.RegisterRoutes(mux)

@@ -14,12 +14,20 @@ import (
 )
 
 type Handlers struct {
-	taskService *service.Task
+	taskService *service.TaskService
+	userService *service.UserService
 	sessions    *session.Manager
 }
 
-func NewHandlers(taskService *service.Task, sessions *session.Manager) *Handlers {
-	return &Handlers{taskService: taskService, sessions: sessions}
+func NewHandlers(
+	taskService *service.TaskService,
+	userService *service.UserService,
+	sessions *session.Manager,
+) *Handlers {
+	return &Handlers{
+		taskService: taskService,
+		userService: userService,
+		sessions:    sessions}
 }
 
 func (h *Handlers) RegisterRoutes(mux *http.ServeMux) {
@@ -140,24 +148,47 @@ func (h *Handlers) taskResult(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (h *Handlers) login(w http.ResponseWriter, r *http.Request) {
-	var u domain.AuthRequest
-	d := json.NewDecoder(r.Body)
-	err := d.Decode(&u)
+type tokenResponse struct {
+	Token string `json:"token"`
+}
 
-	if err != nil || u.Name == "" || u.Password == "" {
+func (h *Handlers) login(w http.ResponseWriter, r *http.Request) {
+	var authR domain.AuthRequest
+	decoder := json.NewDecoder(r.Body)
+	err := decoder.Decode(&authR)
+
+	if err != nil || authR.Name == "" || authR.Password == "" {
 		slog.Error("invalid request", "err", err)
 		writeJSON(w, 400, "body should contain `username` and `password`")
 		return
 	}
 
-	if err := d.Decode(new(any)); err != io.EOF {
+	if err := decoder.Decode(new(any)); err != io.EOF {
 		slog.Error("extra data after request object", "err", err)
 		writeJSON(w, 400, "body must contain exactly one JSON object")
 		return
 	}
 
-	h.
+	user, err := h.userService.Login(authR)
+	if errors.Is(err, domain.ErrNotFound) ||
+		errors.Is(err, domain.ErrInvalidPassword) {
+		slog.Error("invalid username or password", "username", authR.Name)
+		writeJSON(w, 401, "invalid username or password")
+		return
+	} else if err != nil {
+		slog.Error("INTERNAL ERROR", "err", err)
+		writeJSON(w, 500, "")
+		return
+	}
+
+	sess, err := h.sessions.SessionCreate()
+	if err != nil {
+		slog.Error("INTERNAL ERROR", "err", err)
+		writeJSON(w, 500, "")
+		return
+	}
+	sess.Set(domain.UserKey, user)
+	writeJSON(w, 200, tokenResponse{Token: sess.SessionID()})
 }
 
 func (h *Handlers) register(w http.ResponseWriter, r *http.Request) {

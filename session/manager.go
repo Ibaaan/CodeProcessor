@@ -28,19 +28,19 @@ func NewManager(provider Provider, gcInterval, maxlifetime time.Duration) *Manag
 	return m
 }
 
-func (manager *Manager) SessionGetOrCreate(token string) (*domain.Session, error) {
-	if token == "" {
-		sid, err := newSessionId()
-		if err != nil {
-			return nil, err
-		}
-		session, err := manager.provider.SessionInit(sid)
-		if err != nil {
-			return nil, err
-		}
-		return session, nil
+func (manager *Manager) SessionCreate() (*domain.Session, error) {
+	sid, err := newSessionId()
+	if err != nil {
+		return nil, err
 	}
+	session, err := manager.provider.SessionInit(sid)
+	if err != nil {
+		return nil, err
+	}
+	return session, nil
+}
 
+func (manager *Manager) SessionGet(token string) (*domain.Session, error) {
 	sid, err := url.QueryUnescape(token)
 	if err != nil {
 		return nil, fmt.Errorf("cannot parse token: %w", err)
