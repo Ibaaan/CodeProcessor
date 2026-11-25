@@ -3,6 +3,7 @@ package server
 import (
 	"codeproccessor/domain"
 	"codeproccessor/service"
+	"codeproccessor/session"
 	"encoding/json"
 	"errors"
 	"io"
@@ -13,17 +14,20 @@ import (
 )
 
 type Handlers struct {
-	s *service.Service
+	taskService *service.Task
+	sessions    *session.Manager
 }
 
-func NewHandlers(s *service.Service) *Handlers {
-	return &Handlers{s: s}
+func NewHandlers(taskService *service.Task, sessions *session.Manager) *Handlers {
+	return &Handlers{taskService: taskService, sessions: sessions}
 }
 
 func (h *Handlers) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /task", h.taskCreation)
 	mux.HandleFunc("GET /status/{task_id}", h.taskStatus)
 	mux.HandleFunc("GET /result/{task_id}", h.taskResult)
+	mux.HandleFunc("POST /login", h.login)
+	mux.HandleFunc("POST /register", h.register)
 }
 
 type taskResponse struct {
@@ -58,7 +62,7 @@ func (h *Handlers) taskCreation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	id, err := h.s.CreateTask(r.Context(), cr)
+	id, err := h.taskService.CreateTask(r.Context(), cr)
 	if err != nil {
 		slog.Error("INTERNAL ERROR", "err", err)
 		writeJSON(w, 500, "")
@@ -87,7 +91,7 @@ func (h *Handlers) taskStatus(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 400, "wrong id")
 		return
 	}
-	task, err := h.s.FindTask(r.Context(), id)
+	task, err := h.taskService.FindTask(r.Context(), id)
 	if errors.Is(err, domain.ErrNotFound) {
 		writeJSON(w, 404, "couldn't find task")
 		return
@@ -121,7 +125,7 @@ func (h *Handlers) taskResult(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 400, "wrong id")
 		return
 	}
-	task, err := h.s.FindTask(r.Context(), id)
+	task, err := h.taskService.FindTask(r.Context(), id)
 	if errors.Is(err, domain.ErrNotFound) {
 		writeJSON(w, 404, "couldn't find task")
 		return
@@ -134,6 +138,30 @@ func (h *Handlers) taskResult(w http.ResponseWriter, r *http.Request) {
 		Status: string(task.Status),
 		Result: task.Result.Data,
 	})
+}
+
+func (h *Handlers) login(w http.ResponseWriter, r *http.Request) {
+	var u domain.AuthRequest
+	d := json.NewDecoder(r.Body)
+	err := d.Decode(&u)
+
+	if err != nil || u.Name == "" || u.Password == "" {
+		slog.Error("invalid request", "err", err)
+		writeJSON(w, 400, "body should contain `username` and `password`")
+		return
+	}
+
+	if err := d.Decode(new(any)); err != io.EOF {
+		slog.Error("extra data after request object", "err", err)
+		writeJSON(w, 400, "body must contain exactly one JSON object")
+		return
+	}
+
+	h.
+}
+
+func (h *Handlers) register(w http.ResponseWriter, r *http.Request) {
+	panic("unimplemented")
 }
 
 func writeJSON(w http.ResponseWriter, code int, v any) {

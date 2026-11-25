@@ -1,10 +1,12 @@
 package main
 
 import (
+	"codeproccessor/config"
 	_ "codeproccessor/docs"
 	"codeproccessor/repository/ram"
 	"codeproccessor/server"
 	"codeproccessor/service"
+	"codeproccessor/session"
 	"context"
 	"log/slog"
 	"net/http"
@@ -30,9 +32,17 @@ func main() {
 
 func run(ctx context.Context) error {
 	mux := http.NewServeMux()
-	repository := ram.NewRamRepository()
-	service := service.NewTaskService(repository, ctx)
-	handlers := server.NewHandlers(service)
+	taskRepo := ram.NewTaskRepository()
+	// userRepo := ram.NewUserRepository()
+	sessions := session.NewManager(
+		ram.NewMemoryProvider(),
+		config.MaxLifetime,
+		config.GCInterval,
+	)
+
+	// userService := service.NewUserService()
+	taskService := service.NewTaskService(taskRepo, ctx)
+	handlers := server.NewHandlers(taskService, sessions)
 
 	mux.HandleFunc("GET /swagger/", httpSwagger.WrapHandler)
 	handlers.RegisterRoutes(mux)
