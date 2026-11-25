@@ -1,0 +1,62 @@
+package service
+
+import (
+	"codeproccessor/domain"
+	"context"
+	"log/slog"
+
+	"golang.org/x/crypto/bcrypt"
+)
+
+type UserRepository interface {
+	FindUser(username string) (*domain.User, error)
+	CreateUser(username string, hashedPassword []byte) (*domain.User, error)
+}
+
+type UserService struct {
+	repo   UserRepository
+	appCtx context.Context
+}
+
+func NewUserService(repo UserRepository, appCtx context.Context) *UserService {
+	return &UserService{repo: repo, appCtx: appCtx}
+}
+
+func (us *UserService) Register(authR domain.AuthRequest) error {
+	user, err := us.repo.FindUser(authR.Name)
+	if err == nil {
+		slog.Info("user already exist", "id", user.Id, "username", user.Name)
+		return domain.AlreadyRegistered
+	}
+
+	hashedPassword, err := bcrypt.GenerateFromPassword(
+		[]byte(authR.Password),
+		bcrypt.DefaultCost,
+	)
+
+	user, err = us.repo.CreateUser(authR.Name, hashedPassword)
+	if err != nil {
+		return err
+	}
+	slog.Info("user created", "id", user.Id, "username", user.Name)
+	return nil
+}
+
+func (us *UserService) Login(authR domain.AuthRequest) (*domain.User, error) {
+	user, err := us.repo.FindUser(authR.Name)
+	if err != nil {
+		return nil, err
+	}
+
+	err = bcrypt.CompareHashAndPassword(
+		user.HashedPass,
+		[]byte(authR.Password),
+	)
+	if err != nil {
+		slog.Info("invalid password for user", "id", user.Id, "username", user.Name)
+		return nil, domain.InvalidPassword
+	}
+
+	slog.Info("logged in user", "id", user.Id, "username", user.Name)
+	return user, nil
+}
