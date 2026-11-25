@@ -1,74 +1,51 @@
 package ram
 
 import (
+	"codeproccessor/domain"
 	"codeproccessor/session"
-	"container/list"
+	"slices"
 	"sync"
 	"time"
 )
-
-var pder = &MemoryProvider{list: list.New(), sessions: make(map[string]*list.Element, 0)}
-
-type SessionImpl struct {
-	sid          string
-	timeAccessed time.Time
-	value        map[any]any
-}
-
-func (s *SessionImpl) Set(key, value any) error {
-	s.value[key] = value
-	pder.SessionUpdate(s.sid)
-	return nil
-}
-
-func (s *SessionImpl) Get(key any) any {
-	pder.SessionUpdate(s.sid)
-	if v, ok := s.value[key]; ok {
-		return v
-	}
-	return nil
-}
-
-func (s *SessionImpl) Delete(key any) error {
-	delete(s.value, key)
-	pder.SessionUpdate(s.sid)
-	return nil
-}
-
-func (s *SessionImpl) SessionID() string {
-	return s.sid
-}
 
 var _ session.Provider = (*MemoryProvider)(nil)
 
 type MemoryProvider struct {
 	lock     sync.Mutex
-	sessions map[string]*list.Element
-	list     *list.List
+	sessions map[string]*domain.Session
+	list     []*domain.Session
 }
 
-func (pder *MemoryProvider) SessionInit(sid string) (session.Session, error) {
+func NewMemoryProvider() *MemoryProvider {
+	return &MemoryProvider{
+		list:     make([]*domain.Session, 0),
+		sessions: make(map[string]*domain.Session, 0)}
+}
+
+func (pder *MemoryProvider) SessionInit(sid string) (*domain.Session, error) {
 	pder.lock.Lock()
 	defer pder.lock.Unlock()
-	v := make(map[any]any, 0)
-	newsess := &SessionImpl{sid: sid, timeAccessed: time.Now(), value: v}
-	element := pder.list.PushBack(newsess)
-	pder.sessions[sid] = element
+
+	newsess := domain.NewSession(sid)
+	pder.list = append(pder.list, newsess)
+	pder.sessions[sid] = newsess
 	return newsess, nil
 }
 
-func (pder *MemoryProvider) SessionRead(sid string) (session.Session, error) {
-	if element, ok := pder.sessions[sid]; ok {
-		return element.Value.(*SessionImpl), nil
+func (pder *MemoryProvider) SessionRead(sid string) (*domain.Session, error) {
+	if sess, ok := pder.sessions[sid]; ok {
+		return sess, nil
 	}
 	sess, err := pder.SessionInit(sid)
 	return sess, err
 }
 
 func (pder *MemoryProvider) SessionDestroy(sid string) error {
-	if element, ok := pder.sessions[sid]; ok {
+	if sess, ok := pder.sessions[sid]; ok {
 		delete(pder.sessions, sid)
-		pder.list.Remove(element)
+		pder.list = slices.DeleteFunc(pder.list, func(s *domain.Session) bool {
+			return s == sess
+		})
 		return nil
 	}
 	return nil
@@ -78,31 +55,17 @@ func (pder *MemoryProvider) SessionGC(maxlifetime time.Duration) {
 	pder.lock.Lock()
 	defer pder.lock.Unlock()
 	for {
-		element := pder.list.Back()
-		if element == nil {
+		if len(pder.list) == 0 {
 			break
 		}
-		session := element.Value.(*SessionImpl)
-		if time.Since(session.timeAccessed) <= maxlifetime {
+		sess := pder.list[0]
+		if sess == nil {
+			break
+		}
+		if time.Since(sess.TimeAccessed()) <= maxlifetime {
 			return
 		}
 
-		pder.list.Remove(element)
-		delete(pder.sessions, session.sid)
+		delete(pder.sessions, sess.SessionID())
 	}
-}
-
-func (pder *MemoryProvider) SessionUpdate(sid string) error {
-	pder.lock.Lock()
-	defer pder.lock.Unlock()
-	if element, ok := pder.sessions[sid]; ok {
-		element.Value.(*SessionImpl).timeAccessed = time.Now()
-		pder.list.MoveToFront(element)
-		return nil
-	}
-	return nil
-}
-
-func GetProvider() *MemoryProvider {
-	return pder
 }

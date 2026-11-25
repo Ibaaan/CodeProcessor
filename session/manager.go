@@ -1,6 +1,7 @@
 package session
 
 import (
+	"codeproccessor/domain"
 	"crypto/rand"
 	"encoding/base64"
 	"fmt"
@@ -9,16 +10,9 @@ import (
 	"time"
 )
 
-type Session interface {
-	Set(key, value any) error
-	Get(key any) any
-	Delete(key any) error
-	SessionID() string
-}
-
 type Provider interface {
-	SessionInit(sid string) (Session, error)
-	SessionRead(sid string) (Session, error)
+	SessionInit(sid string) (*domain.Session, error)
+	SessionRead(sid string) (*domain.Session, error)
 	SessionDestroy(sid string) error
 	SessionGC(maxLifeTime time.Duration)
 }
@@ -34,7 +28,7 @@ func NewManager(provider Provider, gcInterval, maxlifetime time.Duration) *Manag
 	return m
 }
 
-func (manager *Manager) SessionGetOrCreate(token string) (Session, error) {
+func (manager *Manager) SessionGetOrCreate(token string) (*domain.Session, error) {
 	if token == "" {
 		sid, err := newSessionId()
 		if err != nil {
