@@ -26,7 +26,7 @@ func (us *UserService) Register(authR domain.AuthRequest) error {
 	user, err := us.repo.FindUser(authR.Name)
 	if err == nil {
 		slog.Info("user already exist", "id", user.Id, "username", user.Name)
-		return domain.AlreadyRegistered
+		return domain.ErrAlreadyRegistered
 	}
 
 	hashedPassword, err := bcrypt.GenerateFromPassword(
@@ -54,7 +54,7 @@ func (us *UserService) Login(authR domain.AuthRequest) (*domain.User, error) {
 	)
 	if err != nil {
 		slog.Info("invalid password for user", "id", user.Id, "username", user.Name)
-		return nil, domain.InvalidPassword
+		return nil, domain.ErrInvalidPassword
 	}
 
 	slog.Info("logged in user", "id", user.Id, "username", user.Name)
