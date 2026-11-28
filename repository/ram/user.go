@@ -14,7 +14,7 @@ type UserRepository struct {
 }
 
 func NewUserRepository() *UserRepository {
-	return &UserRepository{data: make(map[string]*domain.User, 0)}
+	return &UserRepository{lock: &sync.Mutex{}, data: make(map[string]*domain.User, 0)}
 }
 
 func (u *UserRepository) CreateUser(

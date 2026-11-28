@@ -6,6 +6,7 @@ import (
 	"codeproccessor/session"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -192,7 +193,43 @@ func (h *Handlers) login(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) register(w http.ResponseWriter, r *http.Request) {
-	panic("unimplemented")
+	var authR domain.AuthRequest
+	decoder := json.NewDecoder(r.Body)
+	err := decoder.Decode(&authR)
+
+	if err != nil || authR.Name == "" || authR.Password == "" {
+		slog.Error("invalid request", "err", err)
+		writeJSON(w, 400, "body should contain `username` and `password`")
+		return
+	}
+
+	if err := decoder.Decode(new(any)); err != io.EOF {
+		slog.Error("extra data after request object", "err", err)
+		writeJSON(w, 400, "body must contain exactly one JSON object")
+		return
+	}
+
+	slog.Info(fmt.Sprintf("%v\n", authR))
+
+	user, err := h.userService.Register(authR)
+	if errors.Is(err, domain.ErrAlreadyRegistered) {
+		slog.Info("This username alredy taken", "name", user.Name)
+		writeJSON(w, 409, "that username is already taken")
+		return
+	} else if err != nil {
+		slog.Error("INTERNAL ERROR", "err", err)
+		writeJSON(w, 500, "")
+		return
+	}
+
+	sess, err := h.sessions.SessionCreate()
+	if err != nil {
+		slog.Error("INTERNAL ERROR", "err", err)
+		writeJSON(w, 500, "")
+		return
+	}
+	sess.Set(domain.UserKey, user)
+	writeJSON(w, 201, tokenResponse{Token: sess.SessionID()})
 }
 
 func writeJSON(w http.ResponseWriter, code int, v any) {

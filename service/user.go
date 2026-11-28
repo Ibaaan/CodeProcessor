@@ -22,11 +22,11 @@ func NewUserService(repo UserRepository, appCtx context.Context) *UserService {
 	return &UserService{repo: repo, appCtx: appCtx}
 }
 
-func (us *UserService) Register(authR domain.AuthRequest) error {
+func (us *UserService) Register(authR domain.AuthRequest) (*domain.User, error) {
 	user, err := us.repo.FindUser(authR.Name)
 	if err == nil {
 		slog.Info("user already exist", "id", user.Id, "username", user.Name)
-		return domain.ErrAlreadyRegistered
+		return nil, domain.ErrAlreadyRegistered
 	}
 
 	hashedPassword, err := bcrypt.GenerateFromPassword(
@@ -36,10 +36,10 @@ func (us *UserService) Register(authR domain.AuthRequest) error {
 
 	user, err = us.repo.CreateUser(authR.Name, hashedPassword)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	slog.Info("user created", "id", user.Id, "username", user.Name)
-	return nil
+	return user, nil
 }
 
 func (us *UserService) Login(authR domain.AuthRequest) (*domain.User, error) {
