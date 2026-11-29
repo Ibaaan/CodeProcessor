@@ -72,7 +72,21 @@ func (h *Handlers) taskCreation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	id, err := h.taskService.CreateTask(r.Context(), cr)
+	sess, ok := r.Context().Value(domain.SessionKey).(*domain.Session)
+	if !ok || sess == nil {
+		slog.Error("INTERNAL ERROR", "err", err)
+		writeJSON(w, 500, "")
+		return
+	}
+
+	user, ok := sess.Get(domain.SessionKey).(*domain.User)
+	if !ok || user == nil {
+		slog.Error("INTERNAL ERROR", "err", err)
+		writeJSON(w, 500, "")
+		return
+	}
+
+	id, err := h.taskService.CreateTask(r.Context(), cr, user)
 	if err != nil {
 		slog.Error("INTERNAL ERROR", "err", err)
 		writeJSON(w, 500, "")

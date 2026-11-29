@@ -10,7 +10,11 @@ import (
 )
 
 type TaskRepository interface {
-	CreateTask(ctx context.Context, cr domain.CodeRequest) (uuid.UUID, error)
+	CreateTask(
+		ctx context.Context,
+		cr domain.CodeRequest,
+		u *domain.User,
+	) (uuid.UUID, error)
 	FindTask(ctx context.Context, id uuid.UUID) (domain.Task, error)
 	UpdateTask(ctx context.Context, id uuid.UUID,
 		status domain.TaskStatus, r domain.Result) (bool, error)
@@ -25,8 +29,12 @@ func NewTaskService(r TaskRepository, ctx context.Context) *TaskService {
 	return &TaskService{r: r, appCtx: ctx}
 }
 
-func (s *TaskService) CreateTask(ctx context.Context, cr domain.CodeRequest) (uuid.UUID, error) {
-	id, err := s.r.CreateTask(ctx, cr)
+func (s *TaskService) CreateTask(
+	ctx context.Context,
+	cr domain.CodeRequest,
+	user *domain.User,
+) (uuid.UUID, error) {
+	id, err := s.r.CreateTask(ctx, cr, user)
 	if err != nil {
 		slog.Error("failed to create task", "err", err)
 		return uuid.Nil, err

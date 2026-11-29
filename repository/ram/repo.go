@@ -18,7 +18,11 @@ func NewTaskRepository() *TaskRepo {
 	return &TaskRepo{m: ma, rwm: sync.RWMutex{}}
 }
 
-func (r *TaskRepo) CreateTask(ctx context.Context, cr domain.CodeRequest) (uuid.UUID, error) {
+func (r *TaskRepo) CreateTask(
+	ctx context.Context,
+	cr domain.CodeRequest,
+	user *domain.User,
+) (uuid.UUID, error) {
 	id, err := uuid.NewV7()
 	if err != nil {
 		return uuid.Nil, err
@@ -29,6 +33,7 @@ func (r *TaskRepo) CreateTask(ctx context.Context, cr domain.CodeRequest) (uuid.
 
 	r.m[id] = domain.Task{
 		Id:          id,
+		User:        user,
 		Status:      domain.InProgress,
 		CodeRequest: cr,
 	}
