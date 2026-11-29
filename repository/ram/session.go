@@ -36,8 +36,7 @@ func (pder *MemoryProvider) SessionRead(sid string) (*domain.Session, error) {
 	if sess, ok := pder.sessions[sid]; ok {
 		return sess, nil
 	}
-	sess, err := pder.SessionInit(sid)
-	return sess, err
+	return nil, domain.ErrNotFound
 }
 
 func (pder *MemoryProvider) SessionDestroy(sid string) error {

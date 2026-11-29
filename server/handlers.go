@@ -4,12 +4,13 @@ import (
 	"codeproccessor/domain"
 	"codeproccessor/service"
 	"codeproccessor/session"
+	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
+	"strings"
 
 	"github.com/google/uuid"
 )
@@ -32,9 +33,9 @@ func NewHandlers(
 }
 
 func (h *Handlers) RegisterRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("POST /task", h.taskCreation)
-	mux.HandleFunc("GET /status/{task_id}", h.taskStatus)
-	mux.HandleFunc("GET /result/{task_id}", h.taskResult)
+	mux.HandleFunc("POST /task", h.requireToken(h.taskCreation))
+	mux.HandleFunc("GET /status/{task_id}", h.requireToken(h.taskStatus))
+	mux.HandleFunc("GET /result/{task_id}", h.requireToken(h.taskResult))
 	mux.HandleFunc("POST /login", h.login)
 	mux.HandleFunc("POST /register", h.register)
 }
@@ -209,11 +210,9 @@ func (h *Handlers) register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	slog.Info(fmt.Sprintf("%v\n", authR))
-
 	user, err := h.userService.Register(authR)
 	if errors.Is(err, domain.ErrAlreadyRegistered) {
-		slog.Info("This username alredy taken", "name", user.Name)
+		slog.Info("This username alredy taken", "name", authR.Name)
 		writeJSON(w, 409, "that username is already taken")
 		return
 	} else if err != nil {
@@ -230,6 +229,29 @@ func (h *Handlers) register(w http.ResponseWriter, r *http.Request) {
 	}
 	sess.Set(domain.UserKey, user)
 	writeJSON(w, 201, tokenResponse{Token: sess.SessionID()})
+}
+
+func (h *Handlers) requireToken(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		parts := strings.Fields(r.Header.Get("Authorization"))
+		if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
+			writeJSON(w, 401, "header should contain `Authorization: Bearer {token}`")
+			return
+		}
+
+		sess, err := h.sessions.SessionGet(parts[1])
+		if errors.Is(err, domain.ErrNotFound) {
+			writeJSON(w, 401, "not valid session")
+			return
+		} else if err != nil {
+			slog.Error("INTERNAL ERROR", "err", err)
+			writeJSON(w, 500, "")
+			return
+		}
+
+		ctx := context.WithValue(r.Context(), domain.SessionKey, sess)
+		next(w, r.WithContext(ctx))
+	}
 }
 
 func writeJSON(w http.ResponseWriter, code int, v any) {

@@ -4,6 +4,7 @@ import "time"
 
 const (
 	UserKey int = iota
+	SessionKey
 )
 
 type Session struct {
