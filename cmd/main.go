@@ -20,6 +20,12 @@ import (
 
 // @title CodeProcessor API
 // @version 1.0
+// @description API for user authentication and asynchronous code processing.
+// @BasePath /
+// @securityDefinitions.apikey BearerAuth
+// @in header
+// @name Authorization
+// @description Provide the session token in the format Bearer {token}.
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

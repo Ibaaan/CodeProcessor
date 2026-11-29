@@ -44,16 +44,18 @@ type taskResponse struct {
 	TaskId string `json:"task_id"`
 }
 
-// @Summary Create a task
-// @Description Requires non-empty code and translator. Returns a 36-character UUIDv7.
+// @Summary Create a code processing task
+// @Description Creates a task for the authenticated user. The task starts with status in_progress and can be checked using its task ID.
 // @Tags tasks
 // @ID createTask
 // @Accept json
 // @Produce json
-// @Param task body domain.CodeRequest true "Code and translator (both required)"
-// @Success 201 {object} taskResponse "Task ID (UUIDv7)"
-// @Failure 400 {string} string "Invalid body or task creation failed"
-// @Failure 500 {string} string "Internal error (empty JSON string)"
+// @Security BearerAuth
+// @Param request body domain.CodeRequest true "Task input"
+// @Success 201 {object} taskResponse "Task created"
+// @Failure 400 {string} string "Invalid JSON or missing translator/code"
+// @Failure 401 {string} string "Missing or invalid bearer token"
+// @Failure 500 {string} string "Could not create task"
 // @Router /task [post]
 func (h *Handlers) taskCreation(w http.ResponseWriter, r *http.Request) {
 	var cr domain.CodeRequest
@@ -90,14 +92,17 @@ type statusResponse struct {
 }
 
 // @Summary Get task status
+// @Description Returns the current status of a task owned by the authenticated user.
 // @Tags tasks
 // @ID getTaskStatus
 // @Produce json
+// @Security BearerAuth
 // @Param task_id path string true "Task UUID" Format(uuid)
-// @Success 200 {object} statusResponse "in_progress or ready"
-// @Failure 400 {string} string "wrong id"
-// @Failure 404 {string} string "couldn't find task"
-// @Failure 500 {string} string "Internal error (empty JSON string)"
+// @Success 200 {object} statusResponse "Current task status: in_progress or ready"
+// @Failure 400 {string} string "Malformed task ID"
+// @Failure 401 {string} string "Missing or invalid bearer token"
+// @Failure 404 {string} string "Task not found"
+// @Failure 500 {string} string "Could not retrieve task status"
 // @Router /status/{task_id} [get]
 func (h *Handlers) taskStatus(w http.ResponseWriter, r *http.Request) {
 	id, err := uuid.Parse(r.PathValue("task_id"))
@@ -133,15 +138,17 @@ type resultResponse struct {
 }
 
 // @Summary Get task result
-// @Description Returns 200 while processing; result is empty until ready.
+// @Description Returns the current status and result for a task owned by the authenticated user. The result is empty while processing.
 // @Tags tasks
 // @ID getTaskResult
 // @Produce json
+// @Security BearerAuth
 // @Param task_id path string true "Task UUID" Format(uuid)
-// @Success 200 {object} resultResponse "Status and result"
-// @Failure 400 {string} string "wrong id"
-// @Failure 404 {string} string "couldn't find task"
-// @Failure 500 {string} string "Internal error (empty JSON string)"
+// @Success 200 {object} resultResponse "Current task status and result"
+// @Failure 400 {string} string "Malformed task ID"
+// @Failure 401 {string} string "Missing or invalid bearer token"
+// @Failure 404 {string} string "Task not found"
+// @Failure 500 {string} string "Could not retrieve task result"
 // @Router /result/{task_id} [get]
 func (h *Handlers) taskResult(w http.ResponseWriter, r *http.Request) {
 	id, err := uuid.Parse(r.PathValue("task_id"))
@@ -178,6 +185,18 @@ type tokenResponse struct {
 	Token string `json:"token"`
 }
 
+// @Summary Log in
+// @Description Authenticates an existing user and creates a session token.
+// @Tags authentication
+// @ID login
+// @Accept json
+// @Produce json
+// @Param credentials body domain.AuthRequest true "User credentials"
+// @Success 200 {object} tokenResponse "Login successful"
+// @Failure 400 {string} string "Invalid JSON or missing username/password"
+// @Failure 401 {string} string "Invalid username or password"
+// @Failure 500 {string} string "Could not log in or create session"
+// @Router /login [post]
 func (h *Handlers) login(w http.ResponseWriter, r *http.Request) {
 	var authR domain.AuthRequest
 	decoder := json.NewDecoder(r.Body)
@@ -215,6 +234,18 @@ func (h *Handlers) login(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, tokenResponse{Token: sess.SessionID()})
 }
 
+// @Summary Register a user
+// @Description Creates a user account and starts a session.
+// @Tags authentication
+// @ID register
+// @Accept json
+// @Produce json
+// @Param credentials body domain.AuthRequest true "New user credentials"
+// @Success 201 {object} tokenResponse "User registered"
+// @Failure 400 {string} string "Invalid JSON or missing username/password"
+// @Failure 409 {string} string "Username is already registered"
+// @Failure 500 {string} string "Could not register user or create session"
+// @Router /register [post]
 func (h *Handlers) register(w http.ResponseWriter, r *http.Request) {
 	var authR domain.AuthRequest
 	decoder := json.NewDecoder(r.Body)
