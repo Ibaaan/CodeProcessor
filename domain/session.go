@@ -3,7 +3,7 @@ package domain
 import "time"
 
 const (
-	UserKey int = iota
+	UserIdKey int = iota
 	SessionKey
 )
 

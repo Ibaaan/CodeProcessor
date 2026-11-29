@@ -78,13 +78,13 @@ func (h *Handlers) taskCreation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user, ok := sess.Get(domain.UserKey).(*domain.User)
-	if !ok || user == nil {
+	userId, ok := sess.Get(domain.UserIdKey).(uint64)
+	if !ok {
 		writeInternalError(w, "could not retrieve authenticated user", err)
 		return
 	}
 
-	id, err := h.taskService.CreateTask(r.Context(), cr, user)
+	id, err := h.taskService.CreateTask(r.Context(), cr, userId)
 	if err != nil {
 		writeInternalError(w, "could not create task", err)
 		return
@@ -196,7 +196,7 @@ func (h *Handlers) login(w http.ResponseWriter, r *http.Request) {
 		writeInternalError(w, "could not create session", err)
 		return
 	}
-	sess.Set(domain.UserKey, user)
+	sess.Set(domain.UserIdKey, user.Id)
 	writeJSON(w, 200, tokenResponse{Token: sess.SessionID()})
 }
 
@@ -232,7 +232,7 @@ func (h *Handlers) register(w http.ResponseWriter, r *http.Request) {
 		writeInternalError(w, "could not create session", err)
 		return
 	}
-	sess.Set(domain.UserKey, user)
+	sess.Set(domain.UserIdKey, user.Id)
 	writeJSON(w, 201, tokenResponse{Token: sess.SessionID()})
 }
 

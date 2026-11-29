@@ -21,7 +21,7 @@ func NewTaskRepository() *TaskRepo {
 func (r *TaskRepo) CreateTask(
 	ctx context.Context,
 	cr domain.CodeRequest,
-	user *domain.User,
+	userId uint64,
 ) (uuid.UUID, error) {
 	id, err := uuid.NewV7()
 	if err != nil {
@@ -33,7 +33,7 @@ func (r *TaskRepo) CreateTask(
 
 	r.m[id] = domain.Task{
 		Id:          id,
-		User:        user,
+		UserId:      userId,
 		Status:      domain.InProgress,
 		CodeRequest: cr,
 	}
