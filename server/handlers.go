@@ -72,15 +72,8 @@ func (h *Handlers) taskCreation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	sess, ok := r.Context().Value(domain.SessionKey).(*domain.Session)
-	if !ok || sess == nil {
-		writeInternalError(w, "could not retrieve session", err)
-		return
-	}
-
-	userId, ok := sess.Get(domain.UserIdKey).(uint64)
-	if !ok {
-		writeInternalError(w, "could not retrieve authenticated user", err)
+	userId, shouldReturn := extractUserId(r.Context(), w)
+	if shouldReturn {
 		return
 	}
 
@@ -120,6 +113,17 @@ func (h *Handlers) taskStatus(w http.ResponseWriter, r *http.Request) {
 		writeInternalError(w, "could not retrieve task status", err)
 		return
 	}
+
+	userId, shouldReturn := extractUserId(r.Context(), w)
+	if shouldReturn {
+		return
+	}
+
+	if userId != task.UserId {
+		writeJSON(w, 404, "couldn't find task")
+		return
+	}
+
 	writeJSON(w, 200, statusResponse{Status: string(task.Status)})
 }
 
@@ -153,6 +157,17 @@ func (h *Handlers) taskResult(w http.ResponseWriter, r *http.Request) {
 		writeInternalError(w, "could not retrieve task result", err)
 		return
 	}
+
+	userId, shouldReturn := extractUserId(r.Context(), w)
+	if shouldReturn {
+		return
+	}
+
+	if userId != task.UserId {
+		writeJSON(w, 404, "couldn't find task")
+		return
+	}
+
 	writeJSON(w, 200, resultResponse{
 		Status: string(task.Status),
 		Result: task.Result.Data,
@@ -256,17 +271,4 @@ func (h *Handlers) requireToken(next http.HandlerFunc) http.HandlerFunc {
 		ctx := context.WithValue(r.Context(), domain.SessionKey, sess)
 		next(w, r.WithContext(ctx))
 	}
-}
-
-func writeJSON(w http.ResponseWriter, code int, v any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(code)
-	if err := json.NewEncoder(w).Encode(v); err != nil {
-		slog.Error("encoding response", "error", err)
-	}
-}
-
-func writeInternalError(w http.ResponseWriter, message string, err error) {
-	slog.Error("INTERNAL ERROR", "msg", message, "err", err)
-	writeJSON(w, 500, message)
 }

@@ -43,6 +43,9 @@ func (pder *MemoryProvider) SessionRead(sid string) (*domain.Session, error) {
 }
 
 func (pder *MemoryProvider) SessionDestroy(sid string) error {
+	pder.lock.Lock()
+	defer pder.lock.Unlock()
+
 	if sess, ok := pder.sessions[sid]; ok {
 		delete(pder.sessions, sid)
 		pder.list = slices.DeleteFunc(pder.list, func(s *domain.Session) bool {
@@ -56,6 +59,7 @@ func (pder *MemoryProvider) SessionDestroy(sid string) error {
 func (pder *MemoryProvider) SessionGC(maxlifetime time.Duration) {
 	pder.lock.Lock()
 	defer pder.lock.Unlock()
+
 	for {
 		if len(pder.list) == 0 {
 			break
