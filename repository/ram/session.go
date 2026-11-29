@@ -11,7 +11,7 @@ import (
 var _ session.Provider = (*MemoryProvider)(nil)
 
 type MemoryProvider struct {
-	lock     sync.Mutex
+	lock     sync.RWMutex
 	sessions map[string]*domain.Session
 	list     []*domain.Session
 }
@@ -33,6 +33,9 @@ func (pder *MemoryProvider) SessionInit(sid string) (*domain.Session, error) {
 }
 
 func (pder *MemoryProvider) SessionRead(sid string) (*domain.Session, error) {
+	pder.lock.RLock()
+	defer pder.lock.RUnlock()
+
 	if sess, ok := pder.sessions[sid]; ok {
 		return sess, nil
 	}
@@ -66,5 +69,6 @@ func (pder *MemoryProvider) SessionGC(maxlifetime time.Duration) {
 		}
 
 		delete(pder.sessions, sess.SessionID())
+		pder.list = pder.list[1:]
 	}
 }

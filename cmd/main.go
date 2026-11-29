@@ -36,8 +36,8 @@ func run(ctx context.Context) error {
 	userRepo := ram.NewUserRepository()
 	sessions := session.NewManager(
 		ram.NewMemoryProvider(),
-		config.MaxLifetime,
 		config.GCInterval,
+		config.MaxLifetime,
 	)
 
 	userService := service.NewUserService(userRepo, ctx)

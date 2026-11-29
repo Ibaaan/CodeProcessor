@@ -33,6 +33,9 @@ func (us *UserService) Register(authR domain.AuthRequest) (*domain.User, error) 
 		[]byte(authR.Password),
 		bcrypt.DefaultCost,
 	)
+	if err != nil {
+		return nil, err
+	}
 
 	user, err = us.repo.CreateUser(authR.Name, hashedPassword)
 	if err != nil {
