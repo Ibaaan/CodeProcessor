@@ -74,22 +74,19 @@ func (h *Handlers) taskCreation(w http.ResponseWriter, r *http.Request) {
 
 	sess, ok := r.Context().Value(domain.SessionKey).(*domain.Session)
 	if !ok || sess == nil {
-		slog.Error("INTERNAL ERROR", "err", err)
-		writeJSON(w, 500, "")
+		writeInternalError(w, "could not retrieve session", err)
 		return
 	}
 
-	user, ok := sess.Get(domain.SessionKey).(*domain.User)
+	user, ok := sess.Get(domain.UserKey).(*domain.User)
 	if !ok || user == nil {
-		slog.Error("INTERNAL ERROR", "err", err)
-		writeJSON(w, 500, "")
+		writeInternalError(w, "could not retrieve authenticated user", err)
 		return
 	}
 
 	id, err := h.taskService.CreateTask(r.Context(), cr, user)
 	if err != nil {
-		slog.Error("INTERNAL ERROR", "err", err)
-		writeJSON(w, 500, "")
+		writeInternalError(w, "could not create task", err)
 		return
 	}
 	writeJSON(w, 201, taskResponse{TaskId: id.String()})
@@ -120,8 +117,7 @@ func (h *Handlers) taskStatus(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 404, "couldn't find task")
 		return
 	} else if err != nil {
-		slog.Error("INTERNAL ERROR", "err", err)
-		writeJSON(w, 500, "")
+		writeInternalError(w, "could not retrieve task status", err)
 		return
 	}
 	writeJSON(w, 200, statusResponse{Status: string(task.Status)})
@@ -154,8 +150,7 @@ func (h *Handlers) taskResult(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 404, "couldn't find task")
 		return
 	} else if err != nil {
-		slog.Error("INTERNAL ERROR", "err", err)
-		writeJSON(w, 500, "")
+		writeInternalError(w, "could not retrieve task result", err)
 		return
 	}
 	writeJSON(w, 200, resultResponse{
@@ -192,15 +187,13 @@ func (h *Handlers) login(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 401, "invalid username or password")
 		return
 	} else if err != nil {
-		slog.Error("INTERNAL ERROR", "err", err)
-		writeJSON(w, 500, "")
+		writeInternalError(w, "could not log in", err)
 		return
 	}
 
 	sess, err := h.sessions.SessionCreate()
 	if err != nil {
-		slog.Error("INTERNAL ERROR", "err", err)
-		writeJSON(w, 500, "")
+		writeInternalError(w, "could not create session", err)
 		return
 	}
 	sess.Set(domain.UserKey, user)
@@ -230,15 +223,13 @@ func (h *Handlers) register(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 409, "that username is already taken")
 		return
 	} else if err != nil {
-		slog.Error("INTERNAL ERROR", "err", err)
-		writeJSON(w, 500, "")
+		writeInternalError(w, "could not register user", err)
 		return
 	}
 
 	sess, err := h.sessions.SessionCreate()
 	if err != nil {
-		slog.Error("INTERNAL ERROR", "err", err)
-		writeJSON(w, 500, "")
+		writeInternalError(w, "could not create session", err)
 		return
 	}
 	sess.Set(domain.UserKey, user)
@@ -258,8 +249,7 @@ func (h *Handlers) requireToken(next http.HandlerFunc) http.HandlerFunc {
 			writeJSON(w, 401, "not valid session")
 			return
 		} else if err != nil {
-			slog.Error("INTERNAL ERROR", "err", err)
-			writeJSON(w, 500, "")
+			writeInternalError(w, "could not get session", err)
 			return
 		}
 
@@ -274,4 +264,9 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 	if err := json.NewEncoder(w).Encode(v); err != nil {
 		slog.Error("encoding response", "error", err)
 	}
+}
+
+func writeInternalError(w http.ResponseWriter, message string, err error) {
+	slog.Error("INTERNAL ERROR", "msg", message, "err", err)
+	writeJSON(w, 500, message)
 }
