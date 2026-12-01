@@ -11,6 +11,7 @@ const (
 
 type Task struct {
 	Id          uuid.UUID
+	UserId      uint64
 	Status      TaskStatus
 	CodeRequest CodeRequest
 	Result      Result

@@ -1,10 +1,12 @@
 package main
 
 import (
+	"codeproccessor/config"
 	_ "codeproccessor/docs"
 	"codeproccessor/repository/ram"
 	"codeproccessor/server"
 	"codeproccessor/service"
+	"codeproccessor/session"
 	"context"
 	"log/slog"
 	"net/http"
@@ -18,6 +20,12 @@ import (
 
 // @title CodeProcessor API
 // @version 1.0
+// @description API for user authentication and asynchronous code processing.
+// @BasePath /
+// @securityDefinitions.apikey BearerAuth
+// @in header
+// @name Authorization
+// @description Provide the session token in the format Bearer {token}.
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -30,9 +38,17 @@ func main() {
 
 func run(ctx context.Context) error {
 	mux := http.NewServeMux()
-	repository := ram.NewRamRepository()
-	service := service.NewTaskService(repository, ctx)
-	handlers := server.NewHandlers(service)
+	taskRepo := ram.NewTaskRepository()
+	userRepo := ram.NewUserRepository()
+	sessions := session.NewManager(
+		ram.NewMemoryProvider(),
+		config.GCInterval,
+		config.MaxLifetime,
+	)
+
+	userService := service.NewUserService(userRepo, ctx)
+	taskService := service.NewTaskService(taskRepo, ctx)
+	handlers := server.NewHandlers(taskService, userService, sessions)
 
 	mux.HandleFunc("GET /swagger/", httpSwagger.WrapHandler)
 	handlers.RegisterRoutes(mux)

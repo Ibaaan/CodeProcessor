@@ -1,133 +1,249 @@
+swagger: '2.0'
+info:
+  title: CodeProcessor API
+  contact: {}
+  version: '1.0'
+  description: API for user authentication and asynchronous code processing.
+paths:
+  /result/{task_id}:
+    get:
+      description: Returns the current status and result for a task owned by the authenticated
+        user. The result is empty while processing.
+      produces:
+      - application/json
+      tags:
+      - tasks
+      summary: Get task result
+      operationId: getTaskResult
+      parameters:
+      - type: string
+        format: uuid
+        description: Task UUID
+        name: task_id
+        in: path
+        required: true
+      responses:
+        '200':
+          description: Current task status and result
+          schema:
+            $ref: '#/definitions/server.resultResponse'
+        '400':
+          description: Malformed task ID
+          schema:
+            type: string
+        '401':
+          description: Missing or invalid bearer token
+          schema:
+            type: string
+        '404':
+          description: Task not found
+          schema:
+            type: string
+        '500':
+          description: Could not retrieve task result
+          schema:
+            type: string
+      security:
+      - BearerAuth: []
+  /status/{task_id}:
+    get:
+      produces:
+      - application/json
+      tags:
+      - tasks
+      summary: Get task status
+      operationId: getTaskStatus
+      parameters:
+      - type: string
+        format: uuid
+        description: Task UUID
+        name: task_id
+        in: path
+        required: true
+      responses:
+        '200':
+          description: 'Current task status: in_progress or ready'
+          schema:
+            $ref: '#/definitions/server.statusResponse'
+        '400':
+          description: Malformed task ID
+          schema:
+            type: string
+        '401':
+          description: Missing or invalid bearer token
+          schema:
+            type: string
+        '404':
+          description: Task not found
+          schema:
+            type: string
+        '500':
+          description: Could not retrieve task status
+          schema:
+            type: string
+      description: Returns the current status of a task owned by the authenticated
+        user.
+      security:
+      - BearerAuth: []
+  /task:
+    post:
+      description: Creates a task for the authenticated user. The task starts with
+        status in_progress and can be checked using its task ID.
+      consumes:
+      - application/json
+      produces:
+      - application/json
+      tags:
+      - tasks
+      summary: Create a code processing task
+      operationId: createTask
+      parameters:
+      - in: body
+        name: request
+        description: Task input
+        required: true
+        schema:
+          $ref: '#/definitions/domain.CodeRequest'
+      responses:
+        '201':
+          description: Task created
+          schema:
+            $ref: '#/definitions/server.taskResponse'
+        '400':
+          description: Invalid JSON or missing translator/code
+          schema:
+            type: string
+        '401':
+          description: Missing or invalid bearer token
+          schema:
+            type: string
+        '500':
+          description: Could not create task
+          schema:
+            type: string
+      security:
+      - BearerAuth: []
+  /login:
+    post:
+      tags:
+      - authentication
+      summary: Log in
+      description: Authenticates an existing user and creates a session token.
+      operationId: login
+      consumes:
+      - application/json
+      produces:
+      - application/json
+      parameters:
+      - in: body
+        name: credentials
+        description: User credentials
+        required: true
+        schema:
+          $ref: '#/definitions/domain.AuthRequest'
+      responses:
+        '200':
+          description: Login successful
+          schema:
+            $ref: '#/definitions/server.tokenResponse'
+        '400':
+          description: Invalid JSON or missing username/password
+          schema:
+            type: string
+        '401':
+          description: Invalid username or password
+          schema:
+            type: string
+        '500':
+          description: Could not log in or create session
+          schema:
+            type: string
+  /register:
+    post:
+      tags:
+      - authentication
+      summary: Register a user
+      description: Creates a user account and starts a session.
+      operationId: register
+      consumes:
+      - application/json
+      produces:
+      - application/json
+      parameters:
+      - in: body
+        name: credentials
+        description: New user credentials
+        required: true
+        schema:
+          $ref: '#/definitions/domain.AuthRequest'
+      responses:
+        '201':
+          description: User registered
+          schema:
+            $ref: '#/definitions/server.tokenResponse'
+        '400':
+          description: Invalid JSON or missing username/password
+          schema:
+            type: string
+        '409':
+          description: Username is already registered
+          schema:
+            type: string
+        '500':
+          description: Could not register user or create session
+          schema:
+            type: string
 definitions:
   domain.CodeRequest:
-    properties:
-      code:
-        minLength: 1
-        type: string
-      translator:
-        minLength: 1
-        type: string
+    type: object
     required:
     - code
     - translator
-    type: object
+    properties:
+      code:
+        type: string
+        minLength: 1
+      translator:
+        type: string
+        minLength: 1
   server.resultResponse:
+    type: object
     properties:
       result:
         type: string
       status:
         type: string
-    type: object
   server.statusResponse:
+    type: object
     properties:
       status:
         type: string
-    type: object
   server.taskResponse:
+    type: object
     properties:
       task_id:
         type: string
+  domain.AuthRequest:
     type: object
-info:
-  contact: {}
-  title: CodeProcessor API
-  version: "1.0"
-paths:
-  /result/{task_id}:
-    get:
-      description: Returns 200 while processing; result is empty until ready.
-      operationId: getTaskResult
-      parameters:
-      - description: Task UUID
-        format: uuid
-        in: path
-        name: task_id
-        required: true
+    required:
+    - username
+    - password
+    properties:
+      username:
         type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: Status and result
-          schema:
-            $ref: '#/definitions/server.resultResponse'
-        "400":
-          description: wrong id
-          schema:
-            type: string
-        "404":
-          description: couldn't find task
-          schema:
-            type: string
-        "500":
-          description: Internal error (empty JSON string)
-          schema:
-            type: string
-      summary: Get task result
-      tags:
-      - tasks
-  /status/{task_id}:
-    get:
-      operationId: getTaskStatus
-      parameters:
-      - description: Task UUID
-        format: uuid
-        in: path
-        name: task_id
-        required: true
+        minLength: 1
+      password:
         type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: in_progress or ready
-          schema:
-            $ref: '#/definitions/server.statusResponse'
-        "400":
-          description: wrong id
-          schema:
-            type: string
-        "404":
-          description: couldn't find task
-          schema:
-            type: string
-        "500":
-          description: Internal error (empty JSON string)
-          schema:
-            type: string
-      summary: Get task status
-      tags:
-      - tasks
-  /task:
-    post:
-      consumes:
-      - application/json
-      description: Requires non-empty code and translator. Returns a 36-character
-        UUIDv7.
-      operationId: createTask
-      parameters:
-      - description: Code and translator (both required)
-        in: body
-        name: task
-        required: true
-        schema:
-          $ref: '#/definitions/domain.CodeRequest'
-      produces:
-      - application/json
-      responses:
-        "201":
-          description: Task ID (UUIDv7)
-          schema:
-            $ref: '#/definitions/server.taskResponse'
-        "400":
-          description: Invalid body or task creation failed
-          schema:
-            type: string
-        "500":
-          description: Internal error (empty JSON string)
-          schema:
-            type: string
-      summary: Create a task
-      tags:
-      - tasks
-swagger: "2.0"
+        minLength: 1
+  server.tokenResponse:
+    type: object
+    properties:
+      token:
+        type: string
+basePath: /
+securityDefinitions:
+  BearerAuth:
+    type: apiKey
+    name: Authorization
+    in: header
+    description: Provide the session token in the format Bearer {token}.

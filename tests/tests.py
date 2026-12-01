@@ -7,48 +7,67 @@ import requests
 BASE_URL = "http://127.0.0.1:8000"
 
 
-# @pytest.fixture(scope="module")
-# def user_data():
-#     username = f"user_{uuid.uuid4()}"
-#     password = "password228"
-#     return {"username": username, "password": password}
-#
-#
-# def test_register_user(user_data):
-#     register_url = f"{BASE_URL}/register"
-#     response = requests.post(register_url, json=user_data)
-#     assert response.status_code == 201
-#
-#
-# def test_login_user(user_data):
-#     login_url = f"{BASE_URL}/login"
-#     response = requests.post(login_url, json=user_data)
-#     assert response.status_code == 200
-#     data = response.json()
-#     assert "token" in data
+def create_user_data():
+    return {
+        "username": f"user_{uuid.uuid4()}",
+        "password": "password228",
+    }
+
+
+def test_register_user():
+    register_user(create_user_data())
+
+
+def register_user(user_data):
+    response = requests.post(
+        f"{BASE_URL}/register",
+        json=user_data,
+        timeout=10
+    )
+    assert response.status_code == 201, response.text
+    token = response.json().get("token")
+    assert token
+    return token
+
+
+def test_login_user():
+    user_data = create_user_data()
+    token = register_user(user_data)
+    response = requests.post(
+        f"{BASE_URL}/login",
+        json=user_data,
+        headers=make_header(token),
+    )
+    assert response.status_code == 200, response.text
+    assert response.json().get("token")
 
 
 def test_create_task():
-    task_url = f"{BASE_URL}/task"
-    response = requests.post(
-        task_url, json={"translator": "translator", "code": "code"}
-    )
+    token = register_user(create_user_data())
+    create_task(token)
 
-    print(task_url, response.status_code, response.text, response.headers)
-    assert response.status_code == 201
+
+def create_task(token):
+    response = requests.post(
+        f"{BASE_URL}/task",
+        json={"translator": "translator", "code": "code"},
+        headers=make_header(token),
+    )
+    assert response.status_code == 201, response.text
     data = response.json()
     assert "task_id" in data
-
     return data["task_id"]
 
 
 def test_task_status_and_result():
-    task_id = test_create_task()
+    token = register_user(create_user_data())
+    task_id = create_task(token)
+
     status_url = f"{BASE_URL}/status/{task_id}"
     result_url = f"{BASE_URL}/result/{task_id}"
 
-    while True:
-        response = requests.get(status_url)
+    for _ in range(30):
+        response = requests.get(status_url, headers=make_header(token))
         assert response.status_code == 200
         data = response.json()
         assert "status" in data
@@ -59,19 +78,36 @@ def test_task_status_and_result():
         assert data["status"] == "in_progress", f"undefined status: {data['status']}!"
         time.sleep(1)
 
-    response = requests.get(result_url)
+    response = requests.get(result_url, headers=make_header(token))
     assert response.status_code == 200
     data = response.json()
     assert "result" in data
 
 
 def test_task_not_found():
+    token = register_user(create_user_data())
+
     invalid_task_id = str(uuid.uuid4())
     status_url = f"{BASE_URL}/status/{invalid_task_id}"
     result_url = f"{BASE_URL}/result/{invalid_task_id}"
 
-    response = requests.get(status_url)
+    response = requests.get(status_url, headers=make_header(token))
     assert response.status_code == 404
 
-    response = requests.get(result_url)
+    response = requests.get(result_url, headers=make_header(token))
     assert response.status_code == 404
+
+
+def test_without_auth():
+    invalid_task_id = str(uuid.uuid4())
+
+    for url in [
+        f"{BASE_URL}/status/{invalid_task_id}",
+        f"{BASE_URL}/result/{invalid_task_id}",
+    ]:
+        response = requests.get(url, headers=make_header("token"))
+        assert response.status_code == 401
+
+
+def make_header(token):
+    return {"Authorization": f"Bearer {token}"}

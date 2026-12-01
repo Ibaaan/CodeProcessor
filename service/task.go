@@ -9,24 +9,32 @@ import (
 	"github.com/google/uuid"
 )
 
-type Repository interface {
-	CreateTask(ctx context.Context, cr domain.CodeRequest) (uuid.UUID, error)
+type TaskRepository interface {
+	CreateTask(
+		ctx context.Context,
+		cr domain.CodeRequest,
+		userId uint64,
+	) (uuid.UUID, error)
 	FindTask(ctx context.Context, id uuid.UUID) (domain.Task, error)
 	UpdateTask(ctx context.Context, id uuid.UUID,
 		status domain.TaskStatus, r domain.Result) (bool, error)
 }
 
-type Service struct {
-	r      Repository
+type TaskService struct {
+	r      TaskRepository
 	appCtx context.Context
 }
 
-func NewTaskService(r Repository, ctx context.Context) *Service {
-	return &Service{r: r, appCtx: ctx}
+func NewTaskService(r TaskRepository, ctx context.Context) *TaskService {
+	return &TaskService{r: r, appCtx: ctx}
 }
 
-func (s *Service) CreateTask(ctx context.Context, cr domain.CodeRequest) (uuid.UUID, error) {
-	id, err := s.r.CreateTask(ctx, cr)
+func (s *TaskService) CreateTask(
+	ctx context.Context,
+	cr domain.CodeRequest,
+	userId uint64,
+) (uuid.UUID, error) {
+	id, err := s.r.CreateTask(ctx, cr, userId)
 	if err != nil {
 		slog.Error("failed to create task", "err", err)
 		return uuid.Nil, err
@@ -36,7 +44,7 @@ func (s *Service) CreateTask(ctx context.Context, cr domain.CodeRequest) (uuid.U
 	return id, nil
 }
 
-func (s *Service) FindTask(ctx context.Context, id uuid.UUID) (domain.Task, error) {
+func (s *TaskService) FindTask(ctx context.Context, id uuid.UUID) (domain.Task, error) {
 	task, err := s.r.FindTask(ctx, id)
 	if err != nil {
 		slog.Error("couldn't find", "id", id, "err", err)
@@ -46,7 +54,7 @@ func (s *Service) FindTask(ctx context.Context, id uuid.UUID) (domain.Task, erro
 	return task, nil
 }
 
-func (s *Service) simulatingWork(id uuid.UUID, cr domain.CodeRequest) {
+func (s *TaskService) simulatingWork(id uuid.UUID, cr domain.CodeRequest) {
 	slog.Info("start simulating doing", "code", cr)
 	timer := time.NewTimer(5 * time.Second)
 	defer timer.Stop()

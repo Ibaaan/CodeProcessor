@@ -8,17 +8,21 @@ import (
 	"github.com/google/uuid"
 )
 
-type RamRepo struct {
+type TaskRepo struct {
 	rwm sync.RWMutex
 	m   map[uuid.UUID]domain.Task
 }
 
-func NewRamRepository() *RamRepo {
+func NewTaskRepository() *TaskRepo {
 	ma := make(map[uuid.UUID]domain.Task)
-	return &RamRepo{m: ma, rwm: sync.RWMutex{}}
+	return &TaskRepo{m: ma, rwm: sync.RWMutex{}}
 }
 
-func (r *RamRepo) CreateTask(ctx context.Context, cr domain.CodeRequest) (uuid.UUID, error) {
+func (r *TaskRepo) CreateTask(
+	ctx context.Context,
+	cr domain.CodeRequest,
+	userId uint64,
+) (uuid.UUID, error) {
 	id, err := uuid.NewV7()
 	if err != nil {
 		return uuid.Nil, err
@@ -29,6 +33,7 @@ func (r *RamRepo) CreateTask(ctx context.Context, cr domain.CodeRequest) (uuid.U
 
 	r.m[id] = domain.Task{
 		Id:          id,
+		UserId:      userId,
 		Status:      domain.InProgress,
 		CodeRequest: cr,
 	}
@@ -36,7 +41,7 @@ func (r *RamRepo) CreateTask(ctx context.Context, cr domain.CodeRequest) (uuid.U
 	return id, nil
 }
 
-func (r *RamRepo) FindTask(ctx context.Context, id uuid.UUID) (domain.Task, error) {
+func (r *TaskRepo) FindTask(ctx context.Context, id uuid.UUID) (domain.Task, error) {
 	r.rwm.RLock()
 	defer r.rwm.RUnlock()
 
@@ -47,7 +52,7 @@ func (r *RamRepo) FindTask(ctx context.Context, id uuid.UUID) (domain.Task, erro
 	return task, nil
 }
 
-func (r *RamRepo) UpdateTask(ctx context.Context, id uuid.UUID,
+func (r *TaskRepo) UpdateTask(ctx context.Context, id uuid.UUID,
 	status domain.TaskStatus, result domain.Result) (bool, error) {
 	r.rwm.Lock()
 	defer r.rwm.Unlock()

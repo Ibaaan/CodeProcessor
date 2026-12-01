@@ -4,20 +4,17 @@ package docs
 import "github.com/swaggo/swag"
 
 const docTemplate = `{
-    "schemes": {{ marshal .Schemes }},
     "swagger": "2.0",
     "info": {
-        "description": "{{escape .Description}}",
-        "title": "{{.Title}}",
+        "title": "CodeProcessor API",
         "contact": {},
-        "version": "{{.Version}}"
+        "version": "1.0",
+        "description": "API for user authentication and asynchronous code processing."
     },
-    "host": "{{.Host}}",
-    "basePath": "{{.BasePath}}",
     "paths": {
         "/result/{task_id}": {
             "get": {
-                "description": "Returns 200 while processing; result is empty until ready.",
+                "description": "Returns the current status and result for a task owned by the authenticated user. The result is empty while processing.",
                 "produces": [
                     "application/json"
                 ],
@@ -38,30 +35,41 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "200": {
-                        "description": "Status and result",
+                        "description": "Current task status and result",
                         "schema": {
                             "$ref": "#/definitions/server.resultResponse"
                         }
                     },
                     "400": {
-                        "description": "wrong id",
+                        "description": "Malformed task ID",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid bearer token",
                         "schema": {
                             "type": "string"
                         }
                     },
                     "404": {
-                        "description": "couldn't find task",
+                        "description": "Task not found",
                         "schema": {
                             "type": "string"
                         }
                     },
                     "500": {
-                        "description": "Internal error (empty JSON string)",
+                        "description": "Could not retrieve task result",
                         "schema": {
                             "type": "string"
                         }
                     }
-                }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ]
             }
         },
         "/status/{task_id}": {
@@ -86,35 +94,47 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "200": {
-                        "description": "in_progress or ready",
+                        "description": "Current task status: in_progress or ready",
                         "schema": {
                             "$ref": "#/definitions/server.statusResponse"
                         }
                     },
                     "400": {
-                        "description": "wrong id",
+                        "description": "Malformed task ID",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid bearer token",
                         "schema": {
                             "type": "string"
                         }
                     },
                     "404": {
-                        "description": "couldn't find task",
+                        "description": "Task not found",
                         "schema": {
                             "type": "string"
                         }
                     },
                     "500": {
-                        "description": "Internal error (empty JSON string)",
+                        "description": "Could not retrieve task status",
                         "schema": {
                             "type": "string"
                         }
                     }
-                }
+                },
+                "description": "Returns the current status of a task owned by the authenticated user.",
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ]
             }
         },
         "/task": {
             "post": {
-                "description": "Requires non-empty code and translator. Returns a 36-character UUIDv7.",
+                "description": "Creates a task for the authenticated user. The task starts with status in_progress and can be checked using its task ID.",
                 "consumes": [
                     "application/json"
                 ],
@@ -124,13 +144,13 @@ const docTemplate = `{
                 "tags": [
                     "tasks"
                 ],
-                "summary": "Create a task",
+                "summary": "Create a code processing task",
                 "operationId": "createTask",
                 "parameters": [
                     {
-                        "description": "Code and translator (both required)",
-                        "name": "task",
                         "in": "body",
+                        "name": "request",
+                        "description": "Task input",
                         "required": true,
                         "schema": {
                             "$ref": "#/definitions/domain.CodeRequest"
@@ -139,19 +159,136 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "201": {
-                        "description": "Task ID (UUIDv7)",
+                        "description": "Task created",
                         "schema": {
                             "$ref": "#/definitions/server.taskResponse"
                         }
                     },
                     "400": {
-                        "description": "Invalid body or task creation failed",
+                        "description": "Invalid JSON or missing translator/code",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid bearer token",
                         "schema": {
                             "type": "string"
                         }
                     },
                     "500": {
-                        "description": "Internal error (empty JSON string)",
+                        "description": "Could not create task",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/login": {
+            "post": {
+                "tags": [
+                    "authentication"
+                ],
+                "summary": "Log in",
+                "description": "Authenticates an existing user and creates a session token.",
+                "operationId": "login",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "parameters": [
+                    {
+                        "in": "body",
+                        "name": "credentials",
+                        "description": "User credentials",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/domain.AuthRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Login successful",
+                        "schema": {
+                            "$ref": "#/definitions/server.tokenResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid JSON or missing username/password",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "401": {
+                        "description": "Invalid username or password",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "500": {
+                        "description": "Could not log in or create session",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/register": {
+            "post": {
+                "tags": [
+                    "authentication"
+                ],
+                "summary": "Register a user",
+                "description": "Creates a user account and starts a session.",
+                "operationId": "register",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "parameters": [
+                    {
+                        "in": "body",
+                        "name": "credentials",
+                        "description": "New user credentials",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/domain.AuthRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "User registered",
+                        "schema": {
+                            "$ref": "#/definitions/server.tokenResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid JSON or missing username/password",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "409": {
+                        "description": "Username is already registered",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "500": {
+                        "description": "Could not register user or create session",
                         "schema": {
                             "type": "string"
                         }
@@ -204,6 +341,40 @@ const docTemplate = `{
                     "type": "string"
                 }
             }
+        },
+        "domain.AuthRequest": {
+            "type": "object",
+            "required": [
+                "username",
+                "password"
+            ],
+            "properties": {
+                "username": {
+                    "type": "string",
+                    "minLength": 1
+                },
+                "password": {
+                    "type": "string",
+                    "minLength": 1
+                }
+            }
+        },
+        "server.tokenResponse": {
+            "type": "object",
+            "properties": {
+                "token": {
+                    "type": "string"
+                }
+            }
+        }
+    },
+    "basePath": "/",
+    "securityDefinitions": {
+        "BearerAuth": {
+            "type": "apiKey",
+            "name": "Authorization",
+            "in": "header",
+            "description": "Provide the session token in the format Bearer {token}."
         }
     }
 }`
@@ -212,10 +383,10 @@ const docTemplate = `{
 var SwaggerInfo = &swag.Spec{
 	Version:          "1.0",
 	Host:             "",
-	BasePath:         "",
+	BasePath:         "/",
 	Schemes:          []string{},
 	Title:            "CodeProcessor API",
-	Description:      "",
+	Description:      "API for user authentication and asynchronous code processing.",
 	InfoInstanceName: "swagger",
 	SwaggerTemplate:  docTemplate,
 	LeftDelim:        "{{",
